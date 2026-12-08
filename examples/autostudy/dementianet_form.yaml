@@ -1,0 +1,47 @@
+# A study form filled in by hand (no LLM): detect dementia from speech on
+# DementiaNet, using its official speaker-disjoint split.
+# Every field is written out. null means "not requested".
+study:
+  id: dementianet_praat_xgb
+  title: Dementia detection from Praat voice features
+  question: Can Praat voice features separate speakers with dementia from speakers without it?
+data:
+  dataset: dementianet
+  extra_datasets: []
+  target: dementia
+  labels: [dementia, nodementia]
+  speaker_column: speaker
+  filters: {}
+split:
+  split_mode: official
+  official_split:
+    train: dementianet_train.csv
+    dev: dementianet_val.csv
+    test: dementianet_test.csv
+  test_share: null
+  dev_share: null
+preprocessing:
+  resample_hz: null
+  segment: null
+features:
+  feature_types: [praat]
+  feature_subset: null
+  scale: speaker
+  selection: null
+  sample_selection: train
+balancing: none
+model:
+  model_type: xgb
+  model_params: {}
+evaluation:
+  primary_metric: uar
+  report_metrics: [acc, uar, j]
+  seeds: 20
+  choose_on: validation
+  report: mean_ci
+search:
+  search_enabled: false
+  run_budget_s: 300
+  max_runs: null
+  patience: null
+  search_space: {}

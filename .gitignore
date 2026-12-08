@@ -122,6 +122,8 @@ data/*/**
 !data/*/descr.yml
 # Exception: allow autostudy metadata files in database folders
 !data/*/autostudy.yml
+# Exception: autostudy example forms
+!examples/autostudy/*.yaml
 # Exception: allow the test database folder
 !data/test/
 
