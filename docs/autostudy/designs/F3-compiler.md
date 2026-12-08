@@ -201,3 +201,11 @@ F1a and F1b (merged), F4b (merged), S1S4 (`splits.py`), F11
 
 - **Final training set (Decision 2, approved for now: train only).** The author recipes train their final models on train + dev (e.g. `data/dementianet/exp.ini` lists train and dev with `split_strategy = train`). Training on train only uses less data, so it can bias our reproductions of the published results downward. A form field (e.g. `evaluation.final_train_on: train | train+dev`) may be added before the experiments start. Not added now.
 
+
+## Changes during build: F3a (9 December 2026)
+
+- **`never_written(cfg) -> list[str]`** turns the `NEVER_WRITE` list into a check that the compiler (F3b) and the tests can call on any parsed INI. Each entry is `(section, key pattern, value or None)`. The list also forbids `EXP.sample_selection = all` and the speaker-blind fold keys `MODEL.tuning_params`, `k_fold_cross`, `loso` and `logo`, so no rule can be bypassed by writing a key directly.
+- **R8 also refuses `data.extra_datasets`** (non-empty). F3b compiles one dataset per study, and the safe answer to a request the compiler can't honour is to stop, not to drop the extra datasets silently. This was not in the design; it is the conservative choice under "no silent defaults".
+- **`MIN_SEEDS = 20`** is a named constant next to `MIN_TEST_SPEAKERS = 30`.
+- **`FORM_RULES`** is a tuple of the form-only rules in their fixed order (R1, R2, R3, R4, R5, R6, R8). `apply_rules` runs them so that each rule sees the previous rule's corrected form.
+- **Size.** `rules.py` is 317 lines, of which about 170 are code; the rest is docstrings, the commented `NEVER_WRITE` table and divergence texts.
