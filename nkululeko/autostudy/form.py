@@ -73,6 +73,10 @@ class DataSpec(BaseModel):
     extra_datasets: list[str]
     target: str = Field(min_length=1)
     labels: list[str] = Field(min_length=2)
+    # The class that counts as "positive" for F1 and ROC-AUC (F11), e.g.
+    # "dementia". Required: label order differs between datasets, so it is
+    # never guessed from the list.
+    positive_label: str = Field(min_length=1)
     # Required with no default: the speaker-disjoint checks (S1) need it.
     speaker_column: str = Field(min_length=1)
     # Column name -> values to keep, e.g. {"task": ["picture"]}.
@@ -83,6 +87,15 @@ class DataSpec(BaseModel):
         """Reject a label list that names the same class twice."""
         if len(set(self.labels)) != len(self.labels):
             raise ValueError("labels must not repeat")
+        return self
+
+    @model_validator(mode="after")
+    def positive_label_is_a_label(self) -> "DataSpec":
+        """The positive class must be one of the labels."""
+        if self.positive_label not in self.labels:
+            raise ValueError(
+                f"positive_label '{self.positive_label}' is not one of the labels"
+            )
         return self
 
 
