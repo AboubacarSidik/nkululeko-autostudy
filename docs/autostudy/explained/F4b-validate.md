@@ -9,6 +9,7 @@ It uses the key inventory from F4a (`nkululeko/config_keys.json`) for the keys. 
 ## Files
 
 - `nkululeko/autostudy/validate.py`: `Issue`, `KeySchema`, `load_key_schema`, the `check_*` value functions, `check_keys`, `check_values` and `validate_ini`.
+  *(F4c later split this file: the allowed-value lists, the `check_*` functions and the rule tables moved to `validate_values.py`; see `F4c-validate-split.md`.)*
 - `tests/autostudy/test_validate.py`: 38 tests.
 - `docs/autostudy/BACKLOG.md`: two entries — the ignored keys and crashing values in shipped INI files, and the `eval()` limit of the inventory.
 - This branch also contains F4a (merged in), because the validator needs `config_keys.json`. Once F4a is merged into `autostudy`, the PR shows only F4b.
@@ -186,7 +187,7 @@ for issue in validate_ini(cfg, load_key_schema()):
 - `load_key_schema()` reads the inventory shipped with Nkululeko.
 - The loop prints each issue.
 
-Expected: `[EXPL] sample_selection: unknown key`. The recipe's author meant feature ranking on all data, but Nkululeko only reads `EXP.sample_selection`.
+Expected: `[EXPL] sample_selection: unknown key`. The recipe's author meant feature ranking on all data, but Nkululeko never reads `sample_selection` from `[EXPL]`. It reads the key from three sections, each for a different job: `EXP.sample_selection` (feature ranking and selection, plots, resample, segment), `DATA.sample_selection` (which samples `augment` uses; `experiment.py:359`) and `PREDICT.sample_selection` (which samples `predict` labels; `experiment.py:397`). For feature ranking (S6) only `EXP.sample_selection` counts.
 
 **3. Break a file and check it.**
 
