@@ -148,3 +148,23 @@ F11, so it can be built in parallel.
   `model` is the name used in the request hash. If the same request was recorded twice, the replies are replayed in recorded order, and asking a third time is an error ("2 recorded, 2 used").
 - **The tests also need no `openai`** where the backend builds its own client: a fake `openai` module is put in `sys.modules`. One test proves that the module imports when `openai` can't be imported.
 - **Package data for `llm/prompts/*.md`** moves to F2b, together with the prompt it is for.
+
+## Changes during build: F2b (9 December 2026)
+
+- **`feat/F2b-planner` merges `feat/F4c-validate-split` and `feat/F11-stats`** (two merge commits; nothing rewritten). Two reasons:
+  - the planner lists the allowed types from F4's value lists, which F4c moved to `validate_values.py`;
+  - F11 made `data.positive_label` required, so the recorded replies must contain it.
+
+  Without the merges, both would break silently once those branches reach `autostudy`, with no textual conflict to warn us. Consequence: **merge F4c, S1S4 and F11 before F2b.** Once they are in `autostudy`, the F2b pull request shows only F2a and F2b's own commits.
+- **Hand-written recordings are made by a script,** `tests/autostudy/recordings/make_hand_written.py`. The replies are written by hand in the script. It runs the real planner with a backend that returns them in order and records each call, so every request hash matches the current prompt and schema. After changing the prompt, run the script again and review the diff. The files carry `"source": "hand-written"` and `"model": "hand-written"`.
+- **The tests import the prompts from the script** (`sys.path` + `import make_hand_written`), so a test and its recording can't use different prompt texts.
+- **Error lines for a whole reply read `(reply): ...`.** That is `reply_problems`, a copy of `form.validation_problems` with that one label. The form's helper writes `(form)`, which would be wrong here.
+- **`check_reply` also refuses `form: null` without questions.** A reply with no form and nothing to ask can't be used.
+- **`PlannerError` carries the calls (`llm_log`),** so failed attempts are still counted in the cost table.
+- **`prompt_with_answers(prompt, answers)`** (Decision 6) adds the person's answers below the prompt. The CLI (F7) will read them from `answers.md`.
+- **`PLAN.md`** starts with `# Study plan: <form title>` (`draft` while there is no form) and ends with a sentence pointing at `divergences.md`.
+- **System prompt:** 46 lines.
+  - Each dataset line gives the name, description, labels, label and speaker columns, and the official split file names. Never data.
+  - It does not mention test scores or INI text, since the LLM never sees either.
+- **Package data:** `autostudy/llm/prompts/*.md` is added in `pyproject.toml` and `setup.py`. Checked by building a wheel offline: the prompt is in it.
+- **The JSON Schema sent is `PlannerReply.model_json_schema()`,** which uses `$defs`/`$ref` and does not set `additionalProperties: false`. vLLM's guided decoding accepts such schemas. OpenAI's own `strict` mode requires `additionalProperties: false` everywhere and may reject it, in which case the backend's retry without the schema applies (F2a). Not checked against a live server yet.
