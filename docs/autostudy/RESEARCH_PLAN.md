@@ -1,6 +1,6 @@
 ---
 title: "Detailed Research Plan: Can AI Conduct Speech Pathology Research End to End?"
-subtitle: "Prompt-to-experiment automation with always-on validity safeguards in Nkululeko · abou · draft v1.2, 7 December 2026 (two RQs) · Target: Interspeech 2027 (paper deadline 9 February 2027)"
+subtitle: "Prompt-to-experiment automation with always-on validity safeguards in Nkululeko · abou · draft v1.3, 8 December 2026 (two RQs; user-chosen LLM) · Target: Interspeech 2027 (paper deadline 9 February 2027)"
 ---
 
 # 0. Summary
@@ -104,7 +104,7 @@ study prompt (written by a person)
 3. **Every output is a readable file.** `PLAN.md`, `form.yaml`, the INI files, `divergences.md`, `attempts.jsonl` and `report.md` can all be read and checked by a person.
 4. **Works without the LLM.** A person can fill `form.yaml` by hand and use the compiler, loop (with the non-LLM proposer) and report directly. This also lets us separate the tool from the LLM in the analysis.
 5. **Reuse Nkululeko; do not fork its behaviour.** Features, models, balancing and reporting come from Nkululeko. New code orchestrates Nkululeko runs; changes to Nkululeko's core are limited to small, separately useful fixes that go upstream as their own PRs (Section 5.7).
-6. **Open-weights LLMs only, run locally (abou's decision, 7 December).** No paid API. One small adapter interface over a local vLLM server, so models can be swapped (Section 5.5).
+6. **The user chooses the LLM; our experiments use open-weights models (abou's decision, 8 December; replaces 'open-weights only' of 7 December).** One small adapter talks to any OpenAI-compatible server: by default a local vLLM server, or a paid API if the user configures one. The tool never requires a paid API, and every result in the paper uses open-weights models run locally (Section 5.5).
 
 ---
 
@@ -322,7 +322,7 @@ nkululeko/autostudy/
 ├── registry.py       # dataset registry: reads data/*/descr.yml + autostudy metadata
 ├── llm/
 │   ├── backend.py    # LLMBackend protocol (structured output, validated)
-│   ├── vllm.py       # local vLLM server (OpenAI-compatible API, JSON schema)
+│   ├── openai_compat.py  # any OpenAI-compatible server: local vLLM (default) or a user-configured API
 │   └── replay.py     # replays recorded responses (tests, reruns)
 │   └── prompts/      # versioned system prompts (plan.md.j2, propose.md.j2)
 ├── planner.py        # prompt → StudyForm + PLAN.md + questions
@@ -344,7 +344,7 @@ examples/autostudy/     # example prompts and forms (dementia, voice)
 data/modma/, data/eatd/ # recipes (F9)
 ```
 
-`setup.py` and `pyproject.toml` get one new console script, `nkululeko.autostudy = nkululeko.autostudy.cli:main`, next to the existing `nkululeko.*` scripts, and an optional extra (`pip install nkululeko[autostudy]`) with `pydantic`, `jsonschema`, `pyyaml` and the `openai` client library (used only to talk to the local vLLM server). Without the extra, Nkululeko behaves exactly as today.
+`setup.py` and `pyproject.toml` get one new console script, `nkululeko.autostudy = nkululeko.autostudy.cli:main`, next to the existing `nkululeko.*` scripts, and an optional extra (`pip install nkululeko[autostudy]`) with `pydantic`, `jsonschema`, `pyyaml` and the `openai` client library (used as a generic client for any OpenAI-compatible server, local vLLM by default). Without the extra, Nkululeko behaves exactly as today.
 
 ## 5.3 Interfaces
 
@@ -420,7 +420,10 @@ nkululeko.autostudy report  --run runs/e1/
 
 ## 5.5 LLM backend
 
-- **Decision (abou, 7 December 2026): no paid models.** Only open-weights models, served on the A100 server with vLLM. Nothing leaves the lab, and there is no API cost.
+- **Decision (abou, 8 December 2026): the user chooses the model.** The tool is not tied to one model or provider. It has one adapter for the OpenAI-compatible chat API. The user sets the server address and model name; the default is a local vLLM server. A user may point it at a paid API instead; the API key is read from an environment variable and is never written to a file, a log or the manifest. The tool must work fully without any paid API.
+- **Our experiments: open-weights only** (abou, 7 December, unchanged). Every result in the paper uses open-weights models served on the A100 server with vLLM, so anyone can rerun them, nothing leaves the lab and there is no API cost.
+- **What the manifest records:** server address (no key), model name, and the Hugging Face revision hash when the model is open-weights. A paid model cannot be pinned to a fixed version, so the manifest marks such a run as not exactly reproducible.
+- **Providers without JSON-schema output.** The form is always validated again with pydantic after the reply arrives, so a provider that cannot constrain its output still cannot pass a malformed form; the tool asks again, up to a fixed number of times, then stops with an error. *Which paid providers support `response_format: json_schema` on their OpenAI-compatible endpoint is to check when F2 is built.*
 - **Main model (proposed): Qwen3.8-27B.** Released 14 August 2026, Apache 2.0, 27B dense, hybrid thinking mode that can be switched off per request; BF16 weights are about 55 GB, so it fits on one A100 80 GB. *Source: thundercompute.com 'Best Open Source LLMs' (updated 1 Dec 2026) and Wikipedia 'Qwen'; to check on the official model card before freezing.*
 - **Second model (proposed): Gemma 4 31B** (Google). Apache 2.0, 31B dense, 256K context, native function calling; fits on one 80 GB GPU per the source. Different vendor, so it tests whether results depend on one model family. *Source: bentoml.com and thundercompute.com; release date and A100 fit to check on the model card.*
 - **Structured output.** vLLM's OpenAI-compatible server constrains generation to the form's JSON Schema (`response_format` with `type: json_schema`, backends xgrammar or guidance; per the vLLM docs, read 7 Dec 2026). The output is then validated again with the form schema.
@@ -648,11 +651,11 @@ Coding pace assumes the explain-then-confirm workflow in `CLAUDE.md` (each featu
 3. **Send the access requests** (MODMA, DementiaBank). The Saarbrücken INI is no longer needed.
 4. **Budget definition:** does the 5-minute budget exclude the one-off, cached feature extraction (proposed) or include it?
 5. **Thresholds** marked *(proposed)* in Sections 1.2, 3.3 and 6, to freeze in the pre-registration.
-6. **Open-weights models:** confirm Qwen3.8-27B (main) and Gemma 4 31B (second), after checking their model cards. *(No paid models: decided 7 December.)*
+6. **Open-weights models:** confirm Qwen3.8-27B (main) and Gemma 4 31B (second), after checking their model cards. *(Experiments use open-weights models only, decided 7 December; the tool lets users choose any model, decided 8 December.)*
 7. **Upstream plan:** whether to contact the Nkululeko maintainer now about PR-G, and whether the new module should be named `autostudy` or something else.
 8. **Venue fallback** if gate M3 fails: Show and Tell (9 March) or a later full-paper venue.
 
-**Decided on 7 December 2026:** base version `dd9a014` with a `paper-freeze` tag in mid-January; open-weights models only, no paid APIs; two RQs (autonomy, trust) instead of three; code built on the A100 server with Claude Code, one feature at a time, each explained in writing and confirmed by abou before merging.
+**Decided on 7 December 2026:** base version `dd9a014` with a `paper-freeze` tag in mid-January; open-weights models only for our experiments (8 December: the tool itself lets the user choose any OpenAI-compatible model, paid or open-weights); two RQs (autonomy, trust) instead of three; code built on the A100 server with Claude Code, one feature at a time, each explained in writing and confirmed by abou before merging.
 
 ---
 

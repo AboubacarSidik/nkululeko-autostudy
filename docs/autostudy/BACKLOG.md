@@ -54,3 +54,81 @@ failure, which can hide a real one.
 `torch.rand(2, 3, 256, 256, device=next(model.model.parameters()).device)`.
 A small, separate upstream pull request from upstream `main` (only with
 abou's OK).
+
+## DementiaNet official split shares speakers between train and val: S1 / F3, possible upstream fix
+
+Found 8 December 2026 while designing F1b. Not fixed yet.
+
+The shipped split `data/dementianet/dementianet_{train,val,test}.csv` has
+111 / 23 / 25 speakers. **18 of the 23 validation speakers also appear in
+train.** Train–test and val–test share no speakers, so the test set is clean.
+
+*Cause:* `data/dementianet/process_database.py`, line 108 (lines 108–110):
+
+```python
+train_files_final, val_files, train_labels_final, val_labels = train_test_split(
+    train_files, train_labels, test_size=0.1, random_state=42, stratify=train_labels
+)
+```
+
+It splits the list of **files**, not speakers, so a speaker's recordings can
+land on both sides. The resulting val set has only 23 files.
+
+*Why it matters:* the search loop (F5) chooses settings on the validation
+split. On this split those choices would be made on speakers the model has
+already seen in training, which is the leak S1 exists to stop.
+
+*Agreed handling (abou, 8 December 2026):*
+- The registry (F1b) records the overlap in the `notes` of
+  `data/dementianet/autostudy.yml`; it does not change the split.
+- S1 (`splits.py`) fails on this split, as on any official split that is not
+  speaker-disjoint.
+- F3 keeps the official test set unchanged and locked, merges train and val,
+  splits them again by speaker (stratified by label), and logs the
+  divergence.
+
+*Possible upstream fix:* split by speaker in `process_database.py` (for
+example with scikit-learn's `StratifiedGroupKFold` or `GroupShuffleSplit`,
+grouped by `speaker`) and regenerate the CSVs. A small, separate pull
+request from upstream `main`, only with abou's OK.
+
+## Shipped INI files use keys Nkululeko ignores: small upstream fix (with PR-A)
+
+Found 8 December 2026 while building F4. Not fixed yet.
+
+Checking all 265 shipped experiment INI files against the key inventory
+(`nkululeko/config_keys.json`) found about 135 uses of keys that Nkululeko
+never reads, so they are silently ignored. The full table is in
+`docs/autostudy/explained/F4a-key-inventory.md`. The largest groups:
+
+- `PLOT.best_model` (51 files): reading it was removed in commit `ed623a98`
+  (August 2025), but `docs/source/ini_file.md` (line 804) still documents it.
+- `RESAMPLE.`, `EXPL.`, `PLOT.` and `SEGMENT.sample_selection` (46 files):
+  Nkululeko reads `EXP.sample_selection`. This includes both dementia recipes:
+  `data/dementianet/exp.ini` sets `[EXPL] sample_selection = all` and
+  `data/dementiabank/exp.ini` sets `[RESAMPLE] sample_selection`. For S6 our
+  compiler must write `EXP.sample_selection`.
+
+The validator also found 10 values that make Nkululeko stop at run time:
+
+- `FEATS.type` written without a list (`type = os`) in 8 example files;
+- `FEATS.type = ['wav2vec']` in `examples/exp_emodb_wav2vec_mlp.ini`;
+- `split_strategy = train_test` in `examples/exp_scaling_demo.ini`.
+
+*Fix:* correct or remove the keys, and update `ini_file.md`. A separate,
+small upstream pull request, best opened together with PR-A as evidence;
+only with abou's OK.
+
+## The key inventory cannot see eval()-read keys: F4a follow-up
+
+Found 8 December 2026 while building F4b.
+
+About 43 places read a value with `eval(config_val(...))` or
+`ast.literal_eval(config_val(...))`. For those keys only Python spellings work
+(`True`, not `true`), but the inventory records them as kind `any`, because
+the scanner only looks at `config_val_bool` and `config_val_list`. F4b adds
+exact True/False rules by hand for the keys the compiler writes
+(`EXP.save`, `DATA.<db>.absolute_path`).
+
+*Possible fix:* teach `ConfigAccessVisitor` to recognise these wrappers and
+record a kind `literal` (the value must be a Python literal).
