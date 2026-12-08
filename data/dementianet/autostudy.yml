@@ -1,0 +1,18 @@
+# autostudy metadata for DementiaNet (read by nkululeko/autostudy/registry.py).
+# Name, description, access and license come from descr.yml in this folder.
+# CSV names are relative to this folder. audio_path has the same meaning as
+# Nkululeko's DATA.<db>.audio_path: the audio root, relative to this folder.
+label_column: dementia
+labels: [dementia, nodementia]
+speaker_column: speaker
+official_split:
+  train: dementianet_train.csv
+  dev: dementianet_val.csv
+  test: dementianet_test.csv
+full_csv: null
+audio_path: ./
+notes:
+  - "Official split: 18 of the 23 val speakers are also in train (checked 8 Dec 2026).
+    process_database.py splits files, not speakers. S1 fails on this split; the
+    compiler keeps test and re-splits train+val by speaker. See docs/autostudy/BACKLOG.md."
+  - "Speakers per split: train 111, val 23, test 25. The test set is small (R9)."

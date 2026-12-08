@@ -122,7 +122,7 @@ if not isinstance(raw, dict):
 try:
     return StudyForm.model_validate(raw)
 except ValidationError as error:
-    raise FormError(_problems_from(error)) from error
+    raise FormError(validation_problems(error)) from error
 ```
 
 1. Read the file and parse the YAML into plain Python (dicts, lists, strings, numbers). `safe_load` only builds plain data and never runs code hidden in the file.
@@ -130,9 +130,9 @@ except ValidationError as error:
 3. `StudyForm.model_validate(raw)` checks everything and builds the form. If anything is wrong, pydantic raises one `ValidationError` that holds **all** the problems.
 4. We turn that into our own `FormError`, with one readable line per problem.
 
-### `_problems_from(error) -> list[str]`
+### `validation_problems(error) -> list[str]`
 
-Each pydantic problem has a location such as `("split", "test_share")` and a message. This joins them as `split.test_share: Input should be less than 1`. The leading `_` in the name means "for use inside this file only".
+Each pydantic problem has a location such as `("split", "test_share")` and a message. This joins them as `split.test_share: Input should be less than 1`. It is public because the registry (F1b) uses it too.
 
 ### `save_form(form, path) -> None`
 

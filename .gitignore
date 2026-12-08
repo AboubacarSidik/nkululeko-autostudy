@@ -118,6 +118,8 @@ others/
 data/*/** 
 # Exception: allow descr.yml files in database folders
 !data/*/descr.yml
+# Exception: allow autostudy metadata files in database folders
+!data/*/autostudy.yml
 # Exception: allow the test database folder
 !data/test/
 

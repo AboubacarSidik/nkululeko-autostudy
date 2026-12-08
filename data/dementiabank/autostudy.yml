@@ -1,0 +1,23 @@
+# autostudy metadata for DementiaBank (read by nkululeko/autostudy/registry.py).
+# Name, description, access and license come from descr.yml in this folder.
+# CSV names are relative to this folder. audio_path has the same meaning as
+# Nkululeko's DATA.<db>.audio_path: the audio root, relative to this folder.
+label_column: dementia
+labels: [control, dementia]
+speaker_column: speaker
+official_split:
+  train: dementiabank_train.csv
+  dev: dementiabank_val.csv
+  test: dementiabank_test.csv
+full_csv: dementiabank.csv
+audio_path: ./
+notes:
+  - "Pitt corpus, Cookie Theft task only (English)."
+  - "Official split is speaker-disjoint (checked 8 Dec 2026). Speakers per split:
+    train 204, val 29, test 59."
+  - "dementiabank.csv holds exactly the 552 rows of train + val + test (292 speakers)."
+  - "The dementiabank_extra_*.csv files are enhanced copies of the same recordings
+    (0extra folder): the same 292 speakers, each in the same split, and 551 of the
+    552 recordings (checked 8 Dec 2026). Never combine them with the main split.
+    Not registered here; if they are ever registered (e.g. as dementiabank_enhanced),
+    S1 must treat both as one speaker pool."
