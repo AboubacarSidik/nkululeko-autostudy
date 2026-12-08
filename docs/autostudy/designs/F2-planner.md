@@ -126,3 +126,25 @@ F11, so it can be built in parallel.
 7. **Thinking mode (Qwen).** vLLM accepts `extra_body={"chat_template_kwargs": {"enable_thinking": false}}`. *Recommendation:* support `extra_body` in `LLMSettings`, empty by default. Our experiment scripts set it explicitly, and the manifest records it.
 8. **`max_attempts = 3`.** *Recommendation:* 3. Every attempt is logged and counted, for the RQ1 cost table.
 9. **`openai` in the test requirements?** *Recommendation:* no. The tests use a fake client and the lazy import, so CI does not need the package. It is only in the `autostudy` extra.
+
+## Changes during build: F2a (9 December 2026)
+
+- **Branch `feat/F2a-llm`, started from `autostudy`** (as instructed), not from the S1S4 to F8 stack. It needs only F1, which is already merged.
+- **`LLMSettings` checks itself** (`__post_init__`):
+  - an empty model is refused;
+  - `api_key_env` must look like an environment variable name (`^[A-Za-z_][A-Za-z0-9_]*$`). A key pasted there by mistake (e.g. `sk-...`, which has a `-`) is refused, and the error message does not repeat it.
+- **`model` is the first field,** because Python dataclasses need fields without defaults first. It is still required, with no default (Decision 2).
+- **`settings_from_env(**overrides)` ignores overrides that are `None`,** so CLI flags that were not given (F7) can be passed straight through.
+- **"The server rejected `json_schema`"** means an exception with `status_code` 400 or 422. openai's `BadRequestError`/`UnprocessableEntityError` carry that attribute (checked with openai 3.66.0). Reading the attribute instead of catching openai's classes keeps the module, and the tests, independent of the package. Any other failure becomes a `BackendError` with no retry.
+- **`max_retries=0` on the openai client.** The SDK otherwise repeats failed requests itself (2 times by default) without our knowing. With 0, every request the server sees is one we make and log, for the RQ1 cost table. A network failure then stops the plan with a `BackendError`; the caller may run it again.
+- **`LLMCall.revision`** is the reply's `system_fingerprint`, when the server sends one (vLLM usually doesn't). `LLMSettings` has no revision field. The model weights' revision is for the experiment scripts to record (Decision 5: `"source": "<model>@<revision>"`).
+- **`describe()`** also returns `api_key_env` (the variable's name), `temperature`, `seed` and `extra_body`. That way the manifest can record the request settings, Decision 7. F8's `add_llm_calls` keeps only its 7 call fields, so `describe()` is where these are recorded.
+- **The recordings format:**
+
+  ```json
+  {"source": "hand-written or <model>@<revision>", "model": "...", "calls": [LLMCall, ...]}
+  ```
+
+  `model` is the name used in the request hash. If the same request was recorded twice, the replies are replayed in recorded order, and asking a third time is an error ("2 recorded, 2 used").
+- **The tests also need no `openai`** where the backend builds its own client: a fake `openai` module is put in `sys.modules`. One test proves that the module imports when `openai` can't be imported.
+- **Package data for `llm/prompts/*.md`** moves to F2b, together with the prompt it is for.
