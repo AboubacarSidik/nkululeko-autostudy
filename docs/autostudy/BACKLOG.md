@@ -91,3 +91,44 @@ already seen in training, which is the leak S1 exists to stop.
 example with scikit-learn's `StratifiedGroupKFold` or `GroupShuffleSplit`,
 grouped by `speaker`) and regenerate the CSVs. A small, separate pull
 request from upstream `main`, only with abou's OK.
+
+## Shipped INI files use keys Nkululeko ignores: small upstream fix (with PR-A)
+
+Found 8 December 2026 while building F4. Not fixed yet.
+
+Checking all 265 shipped experiment INI files against the key inventory
+(`nkululeko/config_keys.json`) found about 135 uses of keys that Nkululeko
+never reads, so they are silently ignored. The full table is in
+`docs/autostudy/explained/F4a-key-inventory.md`. The largest groups:
+
+- `PLOT.best_model` (51 files): reading it was removed in commit `ed623a98`
+  (August 2025), but `docs/source/ini_file.md` (line 804) still documents it.
+- `RESAMPLE.`, `EXPL.`, `PLOT.` and `SEGMENT.sample_selection` (46 files):
+  Nkululeko reads `EXP.sample_selection`. This includes both dementia recipes:
+  `data/dementianet/exp.ini` sets `[EXPL] sample_selection = all` and
+  `data/dementiabank/exp.ini` sets `[RESAMPLE] sample_selection`. For S6 our
+  compiler must write `EXP.sample_selection`.
+
+The validator also found 10 values that make Nkululeko stop at run time:
+
+- `FEATS.type` written without a list (`type = os`) in 8 example files;
+- `FEATS.type = ['wav2vec']` in `examples/exp_emodb_wav2vec_mlp.ini`;
+- `split_strategy = train_test` in `examples/exp_scaling_demo.ini`.
+
+*Fix:* correct or remove the keys, and update `ini_file.md`. A separate,
+small upstream pull request, best opened together with PR-A as evidence;
+only with abou's OK.
+
+## The key inventory cannot see eval()-read keys: F4a follow-up
+
+Found 8 December 2026 while building F4b.
+
+About 43 places read a value with `eval(config_val(...))` or
+`ast.literal_eval(config_val(...))`. For those keys only Python spellings work
+(`True`, not `true`), but the inventory records them as kind `any`, because
+the scanner only looks at `config_val_bool` and `config_val_list`. F4b adds
+exact True/False rules by hand for the keys the compiler writes
+(`EXP.save`, `DATA.<db>.absolute_path`).
+
+*Possible fix:* teach `ConfigAccessVisitor` to recognise these wrappers and
+record a kind `literal` (the value must be a Python literal).
