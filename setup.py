@@ -75,10 +75,12 @@ setup(
             "shap>=0.51.0 ; python_version >= '3.11'",
         ],
         "autostudy": [
-            # Only needed by nkululeko.autostudy (study form, JSON Schema, YAML).
+            # Only needed by nkululeko.autostudy (study form, JSON Schema, YAML,
+            # LLM client).
             "pydantic>=2.0",
             "jsonschema>=4.0",
             "pyyaml>=6.0",
+            "openai>=1.40",
         ],
         "all": [
             "torch>=1.0.0",
