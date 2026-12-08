@@ -141,3 +141,16 @@ F2a, or with a plain dict until F2a lands (Decision 6).
 6. **Where `LLMCall` lives.** *Recommendation:* in `llm/backend.py` (F2a). Until then, F8 stores LLM calls as plain dicts with a fixed key list: `server`, `model`, `revision`, `time`, `tokens_in`, `tokens_out`, `request_sha256`.
 7. **Search vs. final records.** *Recommendation:* two files. `attempts.jsonl` holds search attempts only; `final.jsonl` holds final and null runs. The proposer reads `attempts.jsonl`, so by construction it can never see a test score.
 8. **Positive class.** `binary_metrics` needs to know the positive class for F1 and AUC; see the F11 design, Decision 1.
+
+## Changes during build: F6 (9 December 2026)
+
+- **`run_ini(ini, timeout_s=300, positive=None, command=None, env=None)`.** The design passed the positive class only to `parse_result`; `run_ini` now takes it too, because it calls `parse_result`. Without it, F1 and AUC are `None` and the other metrics are unaffected. This extends the §5.3 signature with keyword arguments only.
+- **The run starts in the INI's folder** (`cwd = ini.parent`). Compiled INIs use absolute paths, so this only matters for hand-written INIs with relative paths.
+- **Nkululeko writes the sample index in two layouts** (found with the real run):
+  - three columns `file,start,end`, with `start` written as `0 days`;
+  - one unnamed column with the tuple's text, e.g. `('/a.wav', Timedelta('0 days 00:00:00'), Timedelta('0 days 00:00:03.2'))`. Seen in the probability file when the data has no `gender` column.
+
+  `_with_key` turns both into the same key `(file, start, end)` with times as `Timedelta`, and the two files are joined on it. The fake Nkululeko writes both layouts, so both are tested without the real run. Logged in `BACKLOG.md` as a small Nkululeko inconsistency.
+- **Nkululeko reads every audio file's duration, even with imported features.** So the integration test needs real audio. It uses all 8 files in `data/test/audio` (3 MB, shipped with Nkululeko), as the review allowed.
+- **Thread limits in the integration test.** With default settings, the 12-second run used 8 minutes of CPU time (36 s wall clock) on the A100 server, because the libraries start many threads. The test sets `OMP_NUM_THREADS`, `MKL_NUM_THREADS` and `OPENBLAS_NUM_THREADS` to 1 (12 s wall clock, 8 s CPU). The runner itself passes the caller's environment unchanged (Decision 5).
+- **`slow` marker.** It is registered in `tests/autostudy/conftest.py`, not in `pyproject.toml`, so Nkululeko's own settings stay untouched. CI still runs the test; `pytest -m "not slow"` skips it locally.

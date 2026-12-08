@@ -132,3 +132,32 @@ exact True/False rules by hand for the keys the compiler writes
 
 *Possible fix:* teach `ConfigAccessVisitor` to recognise these wrappers and
 record a kind `literal` (the value must be a Python literal).
+
+## Nkululeko writes the sample index in two layouts: small upstream fix
+
+Found 9 December 2026 while building F6 (runner).
+
+The class-probability file `results/run_0/pred_<target>_<model>.csv`
+(`Reporter.print_probabilities`) normally starts with three columns
+`file,start,end`, like the `EXP.save_test` file. In a run whose data CSV had
+no `gender` column, it instead had one unnamed first column holding the
+text of the index tuple:
+
+```
+,a,b,predicted,truth,uncertainty,correct
+"('/.../03b10Ec.wav', Timedelta('0 days 00:00:00'), Timedelta('0 days 00:00:03.202000'))",0.5,0.5,a,a,,True
+```
+
+The `save_test` file of the same run kept the three columns, with `start`
+written as `0 days` rather than `0 days 00:00:00`.
+
+*Why it matters:* anyone joining the two files (as our runner does, for
+ROC-AUC) has to handle both layouts and both time spellings. `runner.py`
+does (`_with_key`), and its tests cover both.
+
+*Fix:* write the probabilities with the same MultiIndex handling as
+`save_test` (e.g. `reset_index()` before `to_csv`). Not investigated further:
+the exact condition (missing `gender` column, or another difference between
+the two runs) is to be confirmed. A small upstream pull request, only with
+abou's OK.
+
