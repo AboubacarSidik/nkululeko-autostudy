@@ -154,3 +154,13 @@ F2a, or with a plain dict until F2a lands (Decision 6).
 - **Nkululeko reads every audio file's duration, even with imported features.** So the integration test needs real audio. It uses all 8 files in `data/test/audio` (3 MB, shipped with Nkululeko), as the review allowed.
 - **Thread limits in the integration test.** With default settings, the 12-second run used 8 minutes of CPU time (36 s wall clock) on the A100 server, because the libraries start many threads. The test sets `OMP_NUM_THREADS`, `MKL_NUM_THREADS` and `OPENBLAS_NUM_THREADS` to 1 (12 s wall clock, 8 s CPU). The runner itself passes the caller's environment unchanged (Decision 5).
 - **`slow` marker.** It is registered in `tests/autostudy/conftest.py`, not in `pyproject.toml`, so Nkululeko's own settings stay untouched. CI still runs the test; `pytest -m "not slow"` skips it locally.
+
+## Changes during build: F8 (9 December 2026)
+
+- **How "uses the test set" is decided.** `Manifest.uses_test(ini_text)` is true when the INI text contains the study's test CSV path (`compiled.split_paths["test"]`, an absolute path). Compiled INIs always name it that way. The compiler's own text check (F3b, `check_test_lock`) is stricter for search INIs: it also refuses the bare name `test.csv` and the official test file name. The two checks together cover both directions: search INIs never name the test set, and every run that does name it is counted.
+- **`before_run` saves the manifest at once** after counting. The count is then on disk before Nkululeko starts, so a crashed or killed run still counts as a use of the test set.
+- **`check_test_access` also reports test runs without a released lock.** `before_run` makes this impossible, but a hand-edited manifest could contain it.
+- **LLM calls.** As approved, they are plain dicts until F2a. `add_llm_calls` keeps only the seven listed keys (`LLM_CALL_KEYS`) and drops everything else, so a key that slipped into a call is never saved. It also accepts dataclasses (`dataclasses.asdict`), so F2a's `LLMCall` will work without changes here. The test passes a dict and a dataclass, both with an `api_key` field, and checks that the secret is not in `manifest.json`.
+- **`append_jsonl` also calls `os.fsync`.** Flushing only empties Python's buffer, while `fsync` asks the operating system to write to disk. It accepts dicts (for `final.jsonl`) and dataclasses (for `attempts.jsonl`), and writes paths as text (`default=str`).
+- **The test file imports `TestLockError` as `LockError`.** pytest tries to collect any imported class whose name starts with `Test` and warns that it can't. The class keeps the design's name.
+- **The manifest is about 235 lines** (design estimate: 190), mostly docstrings.
