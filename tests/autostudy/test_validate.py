@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from nkululeko.autostudy import validate
+from nkululeko.autostudy import validate, validate_values
 from nkululeko.autostudy.validate import (
     KeySchemaError,
     load_key_schema,
@@ -279,7 +279,7 @@ def test_model_types_match_modelrunner():
     found = strings_compared_in(
         NKULULEKO / "modelrunner.py", "_select_model", "model_type"
     )
-    assert set(validate.MODEL_TYPES) == set(found)
+    assert set(validate_values.MODEL_TYPES) == set(found)
 
 
 def test_feature_types_match_feature_extractor():
@@ -288,25 +288,25 @@ def test_feature_types_match_feature_extractor():
     )
     prefixes = {f[len("prefix:") :] for f in found if f.startswith("prefix:")}
     names = {f for f in found if not f.startswith("prefix:")}
-    assert set(validate.FEATURE_TYPES) == names
-    assert set(validate.FEATURE_TYPE_PREFIXES) == prefixes
+    assert set(validate_values.FEATURE_TYPES) == names
+    assert set(validate_values.FEATURE_TYPE_PREFIXES) == prefixes
 
 
 def test_scalers_match_scaler():
     found = strings_compared_in(NKULULEKO / "scaler.py", "__init__", "scaler_type")
-    assert set(validate.SCALERS) == set(found)
+    assert set(validate_values.SCALERS) == set(found)
 
 
 def test_split_strategies_match_dataset():
     path = NKULULEKO / "data" / "dataset.py"
     found = set(strings_compared_in(path, "split", "split_strategy"))
     found |= set(strings_compared_in(path, "split_3", "split_strategy"))
-    assert set(validate.SPLIT_STRATEGIES) == found
+    assert set(validate_values.SPLIT_STRATEGIES) == found
 
 
 def test_dataset_types_match_experiment():
     found = strings_compared_in(NKULULEKO / "experiment.py", "load_datasets", "ds_type")
-    assert set(validate.DATASET_TYPES) == set(found)
+    assert set(validate_values.DATASET_TYPES) == set(found)
 
 
 def test_sample_selections_match_datasplitter():
@@ -316,11 +316,11 @@ def test_sample_selections_match_datasplitter():
         "sample_selection",
     )
     # "dev" comes from resample.py, which accepts it in addition.
-    assert set(validate.SAMPLE_SELECTIONS) == set(found) | {"dev"}
+    assert set(validate_values.SAMPLE_SELECTIONS) == set(found) | {"dev"}
 
 
 def test_balancing_methods_match_balance():
     supported = DataBalancer().get_supported_methods()
     methods = {m for group in supported.values() for m in group}
-    form_methods = set(validate.BALANCING_METHODS) - {"none"}
+    form_methods = set(validate_values.BALANCING_METHODS) - {"none"}
     assert form_methods == methods
