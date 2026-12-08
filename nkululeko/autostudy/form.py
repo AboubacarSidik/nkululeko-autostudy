@@ -233,7 +233,7 @@ class StudyForm(BaseModel):
         return cls.model_json_schema()
 
 
-def _problems_from(error: ValidationError) -> list[str]:
+def validation_problems(error: ValidationError) -> list[str]:
     """Turn a pydantic error into lines like 'split.test_share: <message>'."""
     problems = []
     for item in error.errors():
@@ -256,7 +256,7 @@ def load_form(path: Path) -> StudyForm:
     try:
         return StudyForm.model_validate(raw)
     except ValidationError as error:
-        raise FormError(_problems_from(error)) from error
+        raise FormError(validation_problems(error)) from error
 
 
 def save_form(form: StudyForm, path: Path) -> None:
