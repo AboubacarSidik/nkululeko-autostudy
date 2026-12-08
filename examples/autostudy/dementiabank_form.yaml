@@ -1,0 +1,53 @@
+# A study form filled in by hand (no LLM): detect dementia from speech on
+# DementiaBank (Pitt corpus, Cookie Theft task), using its official
+# speaker-disjoint split and the author's 15 selected Praat features
+# (data/dementiabank/exp.ini). Every field is written out. null means
+# "not requested".
+study:
+  id: dementiabank_praat_xgb
+  title: Dementia detection from 15 Praat voice features
+  question: Can 15 selected Praat voice features separate speakers with dementia from control speakers?
+data:
+  dataset: dementiabank
+  extra_datasets: []
+  target: dementia
+  labels: [control, dementia]
+  positive_label: dementia
+  speaker_column: speaker
+  filters: {}
+split:
+  split_mode: official
+  official_split:
+    train: dementiabank_train.csv
+    dev: dementiabank_val.csv
+    test: dementiabank_test.csv
+  test_share: null
+  dev_share: null
+preprocessing:
+  resample_hz: null
+  segment: null
+features:
+  feature_types: [praat]
+  feature_subset: [f3_median, pause_lognorm_ks_pvalue, pause_lognorm_mu, npause,
+    duration, nsyll, f1_mean, localabsoluteJitter, proportion_pause_duration,
+    ppq5Jitter, meanF0Hz, ASD_speakingtime_nsyll, pF, apq3Shimmer,
+    pause_mean_duration]
+  scale: standard
+  selection: null
+  sample_selection: train
+balancing: none
+model:
+  model_type: xgb
+  model_params: {}
+evaluation:
+  primary_metric: uar
+  report_metrics: [acc, uar, j]
+  seeds: 20
+  choose_on: validation
+  report: mean_ci
+search:
+  search_enabled: false
+  run_budget_s: 300
+  max_runs: null
+  patience: null
+  search_space: {}
