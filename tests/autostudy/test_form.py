@@ -157,6 +157,20 @@ def test_repeated_labels_are_rejected(raw, tmp_path):
     assert any("labels must not repeat" in p for p in problems)
 
 
+def test_positive_label_is_required(raw, tmp_path):
+    del raw["data"]["positive_label"]
+    problems = problems_for(raw, tmp_path)
+    assert "data.positive_label: Field required" in problems
+
+
+def test_positive_label_must_be_one_of_the_labels(raw, tmp_path):
+    raw["data"]["positive_label"] = "healthy"
+    problems = problems_for(raw, tmp_path)
+    assert any(
+        "positive_label 'healthy' is not one of the labels" in p for p in problems
+    )
+
+
 def test_search_needs_limits(raw, tmp_path):
     raw["search"]["search_enabled"] = True
     problems = problems_for(raw, tmp_path)

@@ -243,7 +243,12 @@ def test_official_split_on_dataset_without_one(tmp_path):
     make_dataset(tmp_path)
     fake_registry = load_registry(tmp_path)
     raw = yaml.safe_load(EXAMPLE_FORM.read_text(encoding="utf-8"))
-    raw["data"].update(dataset="fake", target="label", labels=["healthy", "sick"])
+    raw["data"].update(
+        dataset="fake",
+        target="label",
+        labels=["healthy", "sick"],
+        positive_label="sick",
+    )
     problems = check_form(StudyForm.model_validate(raw), fake_registry)
     assert problems == ["split.split_mode: fake has no official split"]
 

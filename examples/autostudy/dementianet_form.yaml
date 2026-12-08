@@ -10,6 +10,7 @@ data:
   extra_datasets: []
   target: dementia
   labels: [dementia, nodementia]
+  positive_label: dementia
   speaker_column: speaker
   filters: {}
 split:

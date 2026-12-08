@@ -24,7 +24,7 @@ The form has nine parts, one per group in the research plan (F1 card):
 ```
 StudyForm
 ├── study:         StudyInfo      id, title, question
-├── data:          DataSpec       dataset, extra_datasets, target, labels, speaker_column, filters
+├── data:          DataSpec       dataset, extra_datasets, target, labels, positive_label, speaker_column, filters
 ├── split:         SplitSpec      split_mode, official_split, test_share, dev_share
 ├── preprocessing: Preprocessing  resample_hz, segment
 ├── features:      FeatureSpec    feature_types, feature_subset, scale, selection, sample_selection
@@ -107,9 +107,10 @@ def fields_match_mode(self) -> "SplitSpec":
 - It collects every problem in a list and raises one `ValueError` with all of them. Pydantic catches that error and adds it to its report.
 - It must `return self` when all is well.
 
-There are three such rules:
+There are four such rules:
 - `SplitSpec.fields_match_mode`: an `official` split needs file names and no shares; the other modes need both shares and no file names.
 - `DataSpec.labels_are_unique`: the same label may not appear twice.
+- `DataSpec.positive_label_is_a_label` (added in F11): `positive_label` must be one of `labels`.
 - `SearchSpec.limits_when_enabled`: if the search is on, `max_runs` and `patience` are required, so that the search stops.
 
 ### `load_form(path) -> StudyForm`
@@ -244,13 +245,14 @@ Look for `"$defs"`, one entry per group, and its `"required"` lists.
 - `test_example_loads`: the example form is valid.
 - `test_save_then_load_gives_same_form`: saving and loading again gives an identical form.
 - `test_save_writes_defaults_out`: if the three defaulted fields are left out, the saved file still contains them, with values `uar`, `20` and `300`.
-- `test_each_required_field_is_reported_when_missing` (30 cases): removing any one required field gives an error naming that field.
+- `test_each_required_field_is_reported_when_missing` (31 cases since F11): removing any one required field gives an error naming that field.
 - `test_several_problems_reported_together`: three independent mistakes give three problems in one error.
 - `test_misspelled_field_is_rejected`: `speeker_column` is an error.
 - `test_text_is_not_turned_into_a_number`: `seeds: "20"` is an error (strict mode).
 - `test_official_split_needs_file_names`, `test_resampled_split_needs_shares`: the split rules.
 - `test_share_must_be_between_0_and_1` (4 cases): 0, 1, 1.5 and -0.1 are rejected.
 - `test_one_label_is_not_enough`, `test_repeated_labels_are_rejected`: the label rules.
+- `test_positive_label_is_required`, `test_positive_label_must_be_one_of_the_labels` (added in F11): the positive-class rules.
 - `test_search_needs_limits`: an enabled search without `max_runs` and `patience` fails.
 - `test_leaky_requests_are_kept_on_record`: `random`, `all`, `seeds: 5`, `choose_on: test` and `report: best_seed` are all accepted and kept.
 - `test_unreadable_files_give_form_error`: a missing file, or a YAML list instead of a mapping, gives `FormError`.
@@ -268,3 +270,14 @@ Look for `"$defs"`, one entry per group, and its `"required"` lists.
 1. **Cross-field rules report in a second round.** Pydantic runs the "after" validators (the split, label and search rules) only when every single field of that group is valid. A form with a type error *and* a split-mode problem in the same group first shows only the type error, and the split problem appears after the fix. Problems in different groups are still reported together. This is how pydantic works; I think it's acceptable. Do you agree?
 2. **Should the planner know which defaults it used?** After loading, pydantic knows which fields were left out (`model_fields_set`). F2 could list "seeds: 20 (default)" under assumptions in `PLAN.md`. I'd add that in F2, not here.
 3. **The `openai` client library** is listed for the `autostudy` extra in plan §5.2. I added only the three packages F1 needs; `openai` comes with F2.
+
+## Later change: `data.positive_label` (F11, 9 December 2026)
+
+F11 (metrics) needs to know which class counts as "positive" for F1 and ROC-AUC. UAR, Youden's J and MCC are the same whichever class is positive; F1 and AUC are not. The label order can't decide it: DementiaNet lists `[dementia, nodementia]`, DementiaBank `[control, dementia]`. So the form has a new **required** field:
+
+```python
+positive_label: str = Field(min_length=1)
+```
+
+and a fourth "after" rule, `positive_label_is_a_label`, which rejects a positive label that is not in `labels`. The example form says `positive_label: dementia`. The form now has 31 required fields, so the "each required field is reported when missing" test has 31 cases (one more), and two new tests check the new rule: 53 form tests in all.
+
