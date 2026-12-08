@@ -2,7 +2,7 @@
 
 This is abou's fork of Nkululeko (upstream: github.com/felixbur/nkululeko). On branch `autostudy` we build a new module, `nkululeko/autostudy/`. It turns a plain-language description of a speech pathology study into a Nkululeko experiment, runs it, improves it, and reports the result with a 95% confidence interval. The work is for an Interspeech 2027 paper (deadline 9 February 2027).
 
-Full plan: `docs/autostudy/RESEARCH_PLAN.md`. This file gives the rules every coding session must follow.
+Full research plan: `docs/autostudy/RESEARCH_PLAN.md` (features in Section 3, safeguards in Section 4, code layout and interfaces in Section 5, experiments in Section 6). Read the relevant section before designing a feature. This file gives the rules every coding session must follow.
 
 ## 1. How we work together (most important)
 
@@ -28,7 +28,7 @@ When abou asks "why?", answer with the reason, not with a repeat of the code. Wh
 
 These are research decisions. Do not change them, and do not add options that switch them off.
 
-- **No paid LLMs.** The tool uses only open-weights models running locally through a vLLM server (OpenAI-compatible API). No Anthropic, OpenAI or other paid API calls in the code. The `openai` Python package may be used only as a client for the local vLLM server.
+- **The user chooses the LLM; nothing requires a paid one.** The tool talks to any OpenAI-compatible server through one adapter. The user sets the address and model name; the default is a local vLLM server. Paid APIs are allowed only when the user configures them, never required, never the default, and never called by tests (tests use recorded replies). API keys come from an environment variable and are never written to files, logs or the manifest. Our own experiments use open-weights models only.
 - **The LLM only reads language.** It (a) fills the study form from the prompt and writes `PLAN.md`, and (b) proposes one change per loop step from a fixed list. It never writes INI text that is run, never writes code, never sees audio and never sees test scores.
 - **Validity is enforced by rules, always.** The compiler adds the safeguards S1 to S8 every time (Section 4). The shipped tool has **no switch** that turns them off. The unguarded comparison used in the paper lives in the separate evaluation repository, never in this module.
 - **The test set is locked.** INI files written for the search phase must not contain the path of the test file at all. The test set is used once, at the end, and every use is counted in the manifest.
@@ -63,7 +63,7 @@ These are research decisions. Do not change them, and do not add options that sw
 
 ## 5. Build order
 
-Module layout and interfaces are in Section 5 of the research plan. Build in this order, one branch each:
+Module layout and interfaces are in Section 5 of `docs/autostudy/RESEARCH_PLAN.md`. Build in this order, one branch each:
 
 1. **F1** study form (`form.py`) and dataset registry (`registry.py`)
 2. **F4** INI key and value validator (`validate.py`)
