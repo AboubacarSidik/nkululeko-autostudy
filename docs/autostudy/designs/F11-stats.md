@@ -103,3 +103,18 @@ propose building it **before** F3b and F6.
 5. **Null permutation at speaker level.** *Recommendation:* permute the speaker → label mapping, not the rows. Shuffling rows would give one speaker several labels, making the null easier to beat than the real task and the p-value too optimistic.
 6. **Speaker bootstrap CI.** *Recommendation:* percentile interval, 1000 resamples, seed 0. BCa is more exact but harder to explain and check.
 7. **Interface additions.** `binary_metrics` gets `positive`, and `speaker_bootstrap` gets `metric`, `truth_col`, `pred_col`, `seed` and `level`, all keyword arguments with the defaults above. *Recommendation:* accept these as extensions of §5.3.
+
+## Changes during build (9 December 2026)
+
+- **`data.positive_label`** (Decision 1) is in its own commit:
+  - the form field and its "must be one of the labels" rule;
+  - the example form;
+  - two new form tests;
+  - one registry test that swaps in other labels now also sets `positive_label`;
+  - a "Later change" section in `F1a-form.md`.
+
+  Only one example form exists so far (`dementianet_form.yaml`). The DementiaBank example form comes with F3b and will include `positive_label: dementia`.
+- **New helper `majority_label(train_labels)`.** It picks the most frequent training label, with ties going to the alphabetically first. `majority_baseline(y_test, train_majority, positive=None)` returns the full `binary_metrics` dict of the constant prediction (acc, uar = 0.5, j = 0, f1, mcc = 0), not only acc/uar/j, so the report can show the same columns for the model and the baseline.
+- **`speaker_bootstrap` returns a `CI` whose `mean` is the metric on all rows** (the point estimate). `sd` is the spread of the bootstrap values, and `n` is the number of speakers. Bootstrap samples where the metric is undefined (None) are left out.
+- **Speed.** `speaker_bootstrap` calls `binary_metrics` once per resample; with n = 1000 that is about 5 s per call. That's fine for a report, but the tests use n = 50–150 to stay fast.
+- **Dependency.** `shuffle_labels` reuses `splits.speaker_labels`, so F11 imports `splits.py` (S1S4). It is stacked on S1S4 anyway.
