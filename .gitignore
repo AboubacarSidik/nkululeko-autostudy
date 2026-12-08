@@ -124,6 +124,8 @@ data/*/**
 !data/*/autostudy.yml
 # Exception: autostudy example forms
 !examples/autostudy/*.yaml
+# Exception: recorded LLM replies for the autostudy planner tests
+!tests/autostudy/recordings/*.json
 # Exception: allow the test database folder
 !data/test/
 
