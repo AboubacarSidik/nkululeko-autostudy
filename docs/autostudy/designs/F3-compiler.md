@@ -209,3 +209,16 @@ F1a and F1b (merged), F4b (merged), S1S4 (`splits.py`), F11
 - **`MIN_SEEDS = 20`** is a named constant next to `MIN_TEST_SPEAKERS = 30`.
 - **`FORM_RULES`** is a tuple of the form-only rules in their fixed order (R1, R2, R3, R4, R5, R6, R8). `apply_rules` runs them so that each rule sees the previous rule's corrected form.
 - **Size.** `rules.py` is 317 lines, of which about 170 are code; the rest is docstrings, the commented `NEVER_WRITE` table and divergence texts.
+
+## Changes during build: F3b (9 December 2026)
+
+- **INI text in its own module, `ini_text.py` (140 lines).** It holds `ini_lines`, `check_ini`, `check_test_lock`, `write_divergences` and `SEEDED_MODELS`. This keeps `compiler.py` (270 lines) under the 300-line guideline; it decides *what* goes into each INI, and `ini_text.py` decides *how* it is written.
+- **`EXP.save_test` is an absolute path** (`<out>/preds/<exp name>.csv`). Nkululeko's `TestPredictor` writes that file with `df.to_csv(name)`, relative to the current folder, not to the experiment's results folder (`testing_predictor.py`). An absolute path makes the location independent of where the runner starts Nkululeko.
+- **`EXP.root` and all CSV paths are absolute** for the same reason. The golden files replace the output folder with `<OUT>` and the repository with `<REPO>` (Decision 9).
+- **Null-mode names.** INI files are `null_<i>.ini`, `EXP.name` is `null_<hash>_seed<i>`, and the shuffled training CSV is `splits/null<i>_train.csv`. Permutation i uses the split of seed i (design: S1S4 Decision 3). The shuffled CSV's hash is in `split_hashes` as `null<i>_train`. A comment line `; autostudy: S5, null run: training labels shuffled by speaker` marks the INI.
+- **R7 runs on the tables as loaded,** before the speaker column is renamed, so its message names the form's column. `SplitError` and `SpeakerOverlapError` from `splits.py` become `CompileError`, so callers only need to catch one exception.
+- **An official test set that shares speakers with train or dev is refused** (`CompileError`, S1). Re-splitting train/dev cannot fix that, and changing the official test set is not allowed.
+- **`speaker_resample` without a `full_csv`** pools the official train, dev and test CSVs, then carves the test set once (`TEST_SEED = 0`).
+- **`registry.check_form`** is called on the corrected form, so wrong columns or labels are reported together with the R8 problems.
+- **Golden files** are updated only with `AUTOSTUDY_UPDATE_GOLDEN=1 pytest tests/autostudy/test_compiler.py -k golden`, followed by a review of the diff.
+- **`divergences.md` is rewritten on every `compile_study` call** for the same output folder. The search, final and null compiles of one form give the same divergences, because the rules and the S1 decision do not depend on the mode.
