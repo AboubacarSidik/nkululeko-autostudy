@@ -133,3 +133,22 @@ merged.
 5. **Speakers with more than one label.** Possible in other datasets, not in DementiaNet or DementiaBank (checked: 0 such speakers). *Recommendation:* stratify by the speaker's majority label and list the mixed speakers in the divergence notes. Don't stop.
 6. **Too few speakers to stratify** (e.g. a class with 1 speaker). *Recommendation:* stop with `SplitError`. Don't fall back to an unstratified split silently.
 7. **New test dependency `hypothesis`.** *Recommendation:* yes, as planned in §5.6, in `requirements-test.txt` only, in its own commit.
+
+## Changes during build (9 December 2026)
+
+Small changes to the approved design. None changes the behaviour abou approved.
+
+- **`speaker_labels` returns only the labels.** The list of speakers with more than one label is a separate function, `mixed_label_speakers(df, speaker_col, label_col)`. One function, one job, and the compiler can call the second only when it writes the notes.
+- **`official_split(parts, speaker_col)` takes no seed.** An official split is always seed 0 (Decision 2). Seeds 1 and up on a clean official split use `resplit_train_dev`.
+- **`seed_split` has a `source` argument.** The default is `"resampled"`; `resplit_train_dev` passes `"official_test+resplit"`. That's how one function serves both cases.
+- **New small public helpers:**
+  - `apply_filters(df, filters)`, used by `load_official_parts`, and testable on its own;
+  - `permutation_seeds(n=10)` for the null runs, next to `search_seeds` and `final_seeds` (the values approved in Decision 3).
+- **CSVs are read as text** (`dtype=str`, `keep_default_na=False`), so `write_split` writes every value back exactly as it was read. For example, an empty cell stays empty instead of becoming `NaN`.
+- **The hypothesis test accepts a refusal.** For random tables that are too small to stratify, `lock_test` or `seed_split` raises `SplitError`, which is correct (Decision 6). The test then checks that the error is one of the two "too few speakers" messages. Measured on 300 random cases, 88% are split and checked, and 12% are refused.
+
+## Proposed wording for the plan (S4)
+
+Not applied to `RESEARCH_PLAN.md` (abou updates the plan separately):
+
+> **S4.** Multiple seeds: 20 for final results. The test set is fixed once per study: the official test set, or, without an official split, a speaker-disjoint test set carved once with a recorded seed. Each seed re-splits the remaining speakers into train and validation (speaker-disjoint, stratified by label); on a clean official split, seed 0 is the official train/validation split. Each seed also sets the model initialisation where the model allows it. Results are reported as mean, SD and 95% t-interval, never the best seed.
