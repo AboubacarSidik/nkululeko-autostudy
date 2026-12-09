@@ -161,3 +161,57 @@ the exact condition (missing `gender` column, or another difference between
 the two runs) is to be confirmed. A small upstream pull request, only with
 abou's OK.
 
+
+## `EXP.balancing` crashes Nkululeko: small upstream fix
+
+Found 9 December 2026 (F3a/F6x).
+
+- **Where:** `modelrunner.py:342` calls `self.util.balance_data(...)` when `EXP.balancing` is set, but `Util` has no such method. The only `balance_data` is `LegacyDataBalancer.balance_data` in `balance.py:242`, which is a no-op.
+- **What happens:** any value of `[EXP] balancing` ends the run with an `AttributeError`. The working key is `[FEATS] balancing` (training data only, `modelrunner.py:603`).
+- **autostudy's guard:**
+  - the compiler never writes it (`NEVER_WRITE`, F3a);
+  - the validator reports it in any INI (`KNOWN_TRAPS`, F6x).
+- **Upstream:** yes, small. Route `EXP.balancing` to `DataBalancer`, or remove the key and point to `FEATS.balancing`. Only with abou's OK.
+
+## `EXP.save_test` is written relative to the start folder: small upstream fix
+
+Found 9 December 2026 (F3b).
+
+- **Where:** `testing_predictor.py:58/75/84` write the file with `df.to_csv(self.name)`.
+- **What happens:** a relative `save_test` lands in whatever folder Nkululeko was started from, not in the experiment folder.
+- **autostudy's guard:**
+  - the compiler writes an absolute path (F3b);
+  - the validator reports a relative one (`KNOWN_TRAPS`, F6x).
+- **Upstream:** yes, small. Resolve the path against `EXP.root`/`EXP.name`, or document the behaviour. Only with abou's OK.
+
+## XGB and SVM ignore `MODEL.random_seed` (fixed at 42): upstream candidate
+
+Found 8 December 2026 (F3).
+
+- **Where:**
+  - `model_xgb.py:41` (`xgb_params["random_state"] = 42`);
+  - `model_xgb.py:108` (the early-stopping validation split);
+  - `model_svm.py:27`.
+- **What happens:** `MODEL.random_seed` has no effect on these models. Repeated runs differ only through the data split.
+- **autostudy's guard:** none in code. For xgb and svm the 20 seeds vary the speaker split only; Nkululeko fixes the model seed at 42. The S1S4 and F11 explanations say so, and the report (F7) will too. The compiler writes `random_seed` only for the models that read it (`SEEDED_MODELS`, F3b).
+- **Upstream:** yes. Use `MODEL.random_seed` when it is set, and keep 42 as the default. Only with abou's OK.
+
+## A cached split is reused by `EXP.name` and file times: documentation note
+
+Found 8 December 2026 (F3).
+
+- **Where:** `utils/dataframe.py:289–330`, `should_reuse_split`.
+- **What happens:** Nkululeko keeps the split under `<EXP.root>/<EXP.name>/store/` and reuses it when the cache files exist and the data source is not newer than the cache. Running a *different* split under the same name, with source files that are older than the cache, reuses the old split silently.
+- **autostudy's guard:**
+  - every compiled INI has a unique `EXP.name` (F3b);
+  - every compiled INI has `[DATA] no_reuse = True` (F6x).
+- **Upstream:** maybe. It works as designed, so a sentence in the docs would do.
+
+## Imported features still read every audio file: possible upstream improvement
+
+Found 9 December 2026 (F6).
+
+- **Where:** `audformat.utils.to_segmented_index(..., allow_nat=False)` in `data/dataset.py:404/408` and `:527/530/533`, plus the CSV loader's segmented index. These read each file's duration.
+- **What happens:** even with `FEATS.type = ['import']`, Nkululeko opens every audio file once. Results are unchanged; it only costs time on large datasets, and needs the audio to be present.
+- **autostudy's guard:** none needed. The runner's integration test uses the shipped `data/test/audio` for this reason.
+- **Upstream:** maybe. Skip the duration read when `start`/`end` are given or the features are imported. Only with abou's OK.

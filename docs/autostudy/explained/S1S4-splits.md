@@ -13,6 +13,10 @@ study; each seed re-splits only the remaining speakers into train and dev,
 stratified by label. The compiler (F3) calls these functions and writes
 the resulting tables to `splits/`.
 
+For xgb and svm the 20 seeds vary the speaker split only; Nkululeko fixes the model seed at 42. (`model_xgb.py:41`, `model_svm.py:27`; see `BACKLOG.md`.) For the
+models that read `MODEL.random_seed` (MLP, LSTM and others), the seed also
+changes the model's starting point.
+
 ## Files
 
 - `nkululeko/autostudy/splits.py`: the checks, the split builders, the seed lists, and reading and writing the CSVs.

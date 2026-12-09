@@ -177,3 +177,23 @@ whether it's a candidate upstream fix. No upstream pull request is opened.
 3. **The caller wins, including inherited values.** If you `export OMP_NUM_THREADS=8` in your shell, runs get 8. *Recommendation:* yes, since it is a choice someone made, and `RunResult.threads` records it. *Alternative:* always force 1 unless `env` is passed explicitly.
 4. **`MODEL.n_jobs`.** *Recommendation:* don't write it; the measurement shows no effect for XGB. Revisit if a later model (e.g. SVM with grid search) proves otherwise.
 5. **`Issue.kind = "known_trap"`.** A new kind, so a report can tell "Nkululeko bug" apart from "unknown key". *Alternative:* reuse `"bad_value"`.
+
+## abou's review (9 December 2026)
+
+Decisions 1, 2, 4 and 5: as recommended. **Decision 3: the alternative.**
+`thread_env` always sets the three variables to "1" unless the caller
+passes `env` explicitly. Values inherited from `os.environ` do not count.
+The inherited-value test now expects 1; the explicit-env test
+(`OMP_NUM_THREADS=4` → the child sees 4) is kept.
+
+## Changes during build: F6x (9 December 2026)
+
+- **`thread_env(env)` follows the review:**
+  - `env` None: a copy of `os.environ` with all three variables forced to "1";
+  - `env` given: a copy of it, where the caller's values win and missing ones become "1".
+- **`RunResult.threads`** is filled for every status, timeout included, and is a keyword field with a default. Existing callers and tests are unaffected.
+- **`check_traps` imports `Issue` inside the function.** `validate.py` imports `known_traps`, so importing `Issue` at the top of `known_traps.py` would be a circular import.
+- **`is_relative_path` strips quotes** before checking, like F3a's `never_written`, so `save_test = '/abs/x.csv'` counts as absolute.
+- **The test for "any value of `EXP.balancing`"** runs three values (`True`, `smote`, `False`), so there are 8 trap tests instead of the designed 6.
+- **The seed sentence** is in `S1S4-splits.md` (after the S4 paragraph) and `F11-stats.md` (above `mean_ci`).
+- **The DementiaNet measurement** is still open (Decision 1): add it to the table above once the audio is here.

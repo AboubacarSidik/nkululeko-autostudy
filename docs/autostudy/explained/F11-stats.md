@@ -68,6 +68,10 @@ DementiaNet lists `[dementia, nodementia]`, DementiaBank
 
 ### Intervals
 
+What the interval covers depends on the model. For xgb and svm the 20 seeds vary the speaker split only; Nkululeko fixes the model seed at 42. So for these two
+models, the interval measures how much the result depends on which
+speakers land in train and dev, not on the model's own randomness.
+
 **`mean_ci(values, level=0.95)`** is the S4 interval over the 20 seeds:
 
 ```python
