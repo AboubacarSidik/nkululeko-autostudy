@@ -142,6 +142,17 @@ def test_exp_names_are_unique(all_compiled):
     assert len(names) == len(set(names))
 
 
+def test_every_ini_switches_off_split_reuse(all_compiled):
+    """F6x: Nkululeko must never reuse a cached split from another seed."""
+    out, study = all_compiled[("dementianet", "search")]
+    seed0, seed1 = parse(study.ini_paths[0]), parse(study.ini_paths[1])
+    assert seed0["DATA"]["no_reuse"] == seed1["DATA"]["no_reuse"] == "True"
+    assert seed0["EXP"]["name"] != seed1["EXP"]["name"]
+    for out, study in all_compiled.values():
+        for path in study.ini_paths:
+            assert parse(path)["DATA"]["no_reuse"] == "True", path.name
+
+
 def test_check_test_lock_refuses_a_test_path():
     check_test_lock("dev = /x/seed0_dev.csv", ["/x/test.csv", "test.csv"])
     with pytest.raises(CompileError, match="S3"):

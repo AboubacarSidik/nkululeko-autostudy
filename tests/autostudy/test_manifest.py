@@ -155,6 +155,7 @@ def make_attempt(number: int) -> Attempt:
         wall_s=12.5,
         ini_paths=["ini/a.ini"],
         log_paths=["ini/a.log"],
+        threads={"OMP_NUM_THREADS": "1"},
     )
 
 

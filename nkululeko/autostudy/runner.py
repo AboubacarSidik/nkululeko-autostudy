@@ -37,6 +37,11 @@ INDEX_COLUMNS = ["file", "start", "end"]
 # Log text that means the run ran out of memory (CPU or GPU).
 OOM_SIGNS = ("CUDA out of memory", "OutOfMemoryError", "MemoryError")
 
+# Thread settings of the numeric libraries. Left alone, one small XGB run
+# started 145 threads and used 312 s of CPU time for 20 s of wall time;
+# with these at 1: 4 threads, 9 s of CPU time (design F6x).
+THREAD_VARS = ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS")
+
 
 @dataclass
 class RunResult:
@@ -48,6 +53,25 @@ class RunResult:
     wall_s: float = 0.0
     log_path: Path | None = None
     error: str | None = None  # a short reason when status is not ok
+    threads: dict[str, str] = field(default_factory=dict)  # THREAD_VARS the run got
+
+
+def thread_env(env: dict | None) -> dict:
+    """The environment for a run, with the THREAD_VARS settled.
+
+    env None: a copy of this process's environment with every THREAD_VARS
+    entry set to "1", whatever this process inherited. env given: a copy of
+    it, where the caller's own THREAD_VARS values win and only missing ones
+    are set to "1".
+    """
+    if env is None:
+        child = dict(os.environ)
+        child.update({name: "1" for name in THREAD_VARS})
+        return child
+    child = dict(env)
+    for name in THREAD_VARS:
+        child.setdefault(name, "1")
+    return child
 
 
 def read_ini(ini: Path) -> configparser.ConfigParser:
@@ -200,14 +224,17 @@ def run_ini(
         positive: the positive class (form data.positive_label), for F1 and AUC.
         command: the program to start, with the INI path added at the end.
             Default: python -m nkululeko.nkululeko --config. Tests pass a fake.
-        env: the environment for the run (default: this process's), e.g. to
-            choose GPUs with CUDA_VISIBLE_DEVICES.
+        env: the environment for the run, e.g. to choose GPUs with
+            CUDA_VISIBLE_DEVICES. Default: this process's environment. Either
+            way, thread_env settles the thread settings (see there).
     """
     ini = Path(ini).resolve()
     cfg = read_ini(ini)
     log_path = ini.with_suffix(".log")
     preds = predictions_path(cfg, ini)
     preds.parent.mkdir(parents=True, exist_ok=True)
+    child_env = thread_env(env)
+    threads = {name: child_env[name] for name in THREAD_VARS}
     start = time.monotonic()
     with open(log_path, "w") as log:
         process = subprocess.Popen(
@@ -215,7 +242,7 @@ def run_ini(
             cwd=ini.parent,
             stdout=log,
             stderr=subprocess.STDOUT,
-            env=env,
+            env=child_env,
             start_new_session=True,  # its own process group, so we can kill it all
         )
         try:
@@ -224,11 +251,11 @@ def run_ini(
             _kill_group(process)
             wall_s = time.monotonic() - start
             reason = f"no result within {timeout_s} s"
-            return RunResult("timeout", {}, None, wall_s, log_path, reason)
+            return RunResult("timeout", {}, None, wall_s, log_path, reason, threads)
     wall_s = time.monotonic() - start
     log_text = log_path.read_text(errors="replace")
     status, error = classify(returncode, log_text, preds.exists())
     if status != "ok":
-        return RunResult(status, {}, None, wall_s, log_path, error)
+        return RunResult(status, {}, None, wall_s, log_path, error, threads)
     metrics = parse_result(cfg, ini, positive)
-    return RunResult("ok", metrics, preds, wall_s, log_path, None)
+    return RunResult("ok", metrics, preds, wall_s, log_path, None, threads)

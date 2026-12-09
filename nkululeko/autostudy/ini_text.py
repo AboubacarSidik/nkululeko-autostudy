@@ -67,6 +67,8 @@ def ini_lines(
         "",
         "[DATA]",
         f"databases = ['train', '{eval_db}']",
+        "; autostudy: never reuse a cached split (seeds must differ)",
+        "no_reuse = True",
     ]
     if mode == "null":
         lines.append("; autostudy: S5, null run: training labels shuffled by speaker")

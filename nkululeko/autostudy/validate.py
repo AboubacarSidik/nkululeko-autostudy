@@ -21,6 +21,7 @@ from pathlib import Path
 from typing import Literal
 
 import nkululeko
+from nkululeko.autostudy.known_traps import check_traps
 from nkululeko.autostudy.validate_values import parse_literal, value_problem
 
 # DATA keys that name databases.
@@ -33,7 +34,7 @@ class Issue:
 
     section: str
     key: str
-    kind: Literal["unknown_section", "unknown_key", "bad_value"]
+    kind: Literal["unknown_section", "unknown_key", "bad_value", "known_trap"]
     message: str
 
     def __str__(self) -> str:
@@ -235,8 +236,9 @@ def check_values(cfg: configparser.ConfigParser, schema: KeySchema) -> list[Issu
 
 
 def validate_ini(cfg: configparser.ConfigParser, schema: KeySchema) -> list[Issue]:
-    """Check an INI file (read with ConfigParser): unknown keys, then bad values.
+    """Check an INI file (read with ConfigParser): unknown keys, bad values,
+    then known Nkululeko traps (known_traps.py).
 
     Returns every issue found; an empty list means the file is fine.
     """
-    return check_keys(cfg, schema) + check_values(cfg, schema)
+    return check_keys(cfg, schema) + check_values(cfg, schema) + check_traps(cfg)

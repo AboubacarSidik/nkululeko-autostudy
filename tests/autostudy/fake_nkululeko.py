@@ -13,10 +13,13 @@ says, without audio, torch or a GPU:
 - child_sleep: start a child process that sleeps, write its PID, then sleep;
 - crash: raise a Python exception;
 - config_error: print a Nkululeko-style error line and exit 1;
-- oom: print an out-of-memory error and exit 1.
+- oom: print an out-of-memory error and exit 1;
+- print_env: print the thread variables it got, then act like ok;
+- sleep_env: print the thread variables it got, then sleep.
 """
 
 import configparser
+import os
 import subprocess
 import sys
 import time
@@ -74,6 +77,10 @@ def main() -> None:
     cfg.read(ini)
     behave = cfg["TEST"]["behave"]
     print("DEBUG: fake: starting", flush=True)
+    if behave in ("print_env", "sleep_env"):
+        for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+            print(f"{name}={os.environ.get(name)}", flush=True)
+        behave = "ok" if behave == "print_env" else "sleep"
     if behave in ("ok", "ok_no_probas", "ok_tuple_index"):
         write_outputs(
             cfg,

@@ -17,6 +17,7 @@ import pytest
 
 from nkululeko.autostudy.runner import (
     NKULULEKO_COMMAND,
+    THREAD_VARS,
     RunResult,
     classify,
     parse_result,
@@ -126,6 +127,49 @@ def test_timeout_kills_child_processes_too(tmp_path):
             break
         time.sleep(0.1)
     assert not process_alive(child)
+
+
+# --- Thread settings (F6x) ------------------------------------------------------
+
+
+def child_threads(log_path: Path) -> dict:
+    """The thread variables the fake Nkululeko printed."""
+    lines = log_path.read_text().splitlines()
+    return dict(
+        line.split("=", 1) for line in lines if line.split("=")[0] in THREAD_VARS
+    )
+
+
+ONES = {name: "1" for name in THREAD_VARS}
+
+
+def test_without_env_the_child_gets_one_thread(tmp_path, monkeypatch):
+    for name in THREAD_VARS:
+        monkeypatch.delenv(name, raising=False)
+    result = run_ini(write_ini(tmp_path, "print_env"), timeout_s=30, command=FAKE)
+    assert result.status == "ok"
+    assert child_threads(result.log_path) == ONES == result.threads
+
+
+def test_inherited_values_do_not_count(tmp_path, monkeypatch):
+    monkeypatch.setenv("MKL_NUM_THREADS", "2")
+    result = run_ini(write_ini(tmp_path, "print_env"), timeout_s=30, command=FAKE)
+    assert child_threads(result.log_path) == ONES == result.threads
+
+
+def test_an_explicit_env_wins(tmp_path):
+    env = {k: v for k, v in os.environ.items() if k not in THREAD_VARS}
+    env["OMP_NUM_THREADS"] = "4"
+    ini = write_ini(tmp_path, "print_env")
+    result = run_ini(ini, timeout_s=30, command=FAKE, env=env)
+    expected = {**ONES, "OMP_NUM_THREADS": "4"}
+    assert child_threads(result.log_path) == expected == result.threads
+
+
+def test_a_timeout_still_records_the_threads(tmp_path):
+    result = run_ini(write_ini(tmp_path, "sleep_env"), timeout_s=1, command=FAKE)
+    assert result.status == "timeout"
+    assert result.threads == ONES
 
 
 # --- Classification on its own -------------------------------------------------

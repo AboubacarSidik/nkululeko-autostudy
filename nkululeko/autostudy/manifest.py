@@ -211,6 +211,7 @@ class Attempt:
     wall_s: float
     ini_paths: list[str]
     log_paths: list[str]
+    threads: dict  # the thread variables of its runs (RunResult.threads)
 
 
 def append_jsonl(path: Path, record) -> None:
