@@ -47,12 +47,14 @@ def ini_lines(
     seed: int,
     exp_name: str,
     out_dir: Path,
+    feature_tables: list[Path] | None = None,
 ) -> list[str]:
     """Render one INI as text lines, in a fixed order.
 
     ``files`` maps "train" and "eval" to CSV paths: eval is the dev file in
     search mode and the test file otherwise. Lines a safeguard forces carry a
-    comment saying which one.
+    comment saying which one. ``feature_tables``, one per feature type in
+    the form's order, switch the features to import mode (F5w).
     """
     eval_db = "dev" if mode == "search" else "test"
     lines = [
@@ -83,8 +85,18 @@ def ini_lines(
         f"labels = {form.data.labels!r}",
         "",
         "[FEATS]",
-        f"type = {form.features.feature_types!r}",
     ]
+    if feature_tables is None:
+        lines.append(f"type = {form.features.feature_types!r}")
+    else:
+        tables = [str(path) for path in feature_tables]
+        lines += [
+            "; autostudy: F5w, features of "
+            f"{form.features.feature_types!r} imported from the warm-up tables",
+            "type = ['import']",
+            f"import_file = {tables!r}",
+            "import_files_append = False",
+        ]
     if form.features.feature_subset is not None:
         lines.append(f"features = {form.features.feature_subset!r}")
     if form.features.scale is not None:

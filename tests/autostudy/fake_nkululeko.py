@@ -15,9 +15,16 @@ says, without audio, torch or a GPU:
 - config_error: print a Nkululeko-style error line and exit 1;
 - oom: print an out-of-memory error and exit 1;
 - print_env: print the thread variables it got, then act like ok;
-- sleep_env: print the thread variables it got, then sleep.
+- sleep_env: print the thread variables it got, then sleep;
+- warmup: act like a feature warm-up run (cache.py): write the store table
+  pool_<type>_all.csv for every pool file, and a predictions file;
+- warmup_drop_row: as warmup, but the table misses the last pool file.
+
+The warm-up INI has no [TEST] section, so for it the behaviour comes from
+the environment variable FAKE_NKULULEKO_BEHAVE.
 """
 
+import ast
 import configparser
 import os
 import subprocess
@@ -70,12 +77,49 @@ def write_outputs(
     table.to_csv(results / "pred_label_xgb_import.csv", index=False)
 
 
+def write_warmup_outputs(
+    cfg: configparser.ConfigParser, ini: Path, drop_row: bool
+) -> None:
+    """Write a warm-up's store table and predictions, in Nkululeko's layout."""
+    pool = pd.read_csv(cfg["DATA"]["pool"])
+    if drop_row:
+        pool = pool.iloc[:-1]
+    audio = cfg["DATA"]["pool.audio_path"]
+    feature_type = ast.literal_eval(cfg["FEATS"]["type"])[0]
+    store = Path(cfg["EXP"]["root"]) / cfg["EXP"]["name"] / "store"
+    store.mkdir(parents=True, exist_ok=True)
+    table = pd.DataFrame(
+        {
+            "file": [os.path.join(audio, file) for file in pool["file"]],
+            "start": "0 days",
+            "end": "0 days 00:00:01",
+            "f1": [float(i) for i in range(len(pool))],
+        }
+    )
+    table.to_csv(store / f"pool_{feature_type}_all.csv", index=False)
+    probe = pd.read_csv(cfg["DATA"]["probe"])
+    preds = pd.DataFrame(
+        {
+            "file": [os.path.join(audio, file) for file in probe["file"]],
+            "start": "0 days",
+            "end": "0 days 00:00:01",
+            "speaker": probe["speaker"],
+            "warmup_label": probe["warmup_label"],
+            "predictions": probe["warmup_label"],
+        }
+    )
+    preds.to_csv(ini.parent / cfg["EXP"]["save_test"], index=False)
+
+
 def main() -> None:
-    """Act as told by [TEST] behave."""
+    """Act as told by [TEST] behave (or FAKE_NKULULEKO_BEHAVE)."""
     ini = Path(sys.argv[-1])
     cfg = configparser.ConfigParser()
     cfg.read(ini)
-    behave = cfg["TEST"]["behave"]
+    if cfg.has_section("TEST"):
+        behave = cfg["TEST"]["behave"]
+    else:
+        behave = os.environ["FAKE_NKULULEKO_BEHAVE"]
     print("DEBUG: fake: starting", flush=True)
     if behave in ("print_env", "sleep_env"):
         for name in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
@@ -88,6 +132,8 @@ def main() -> None:
             probas=behave != "ok_no_probas",
             tuple_index=behave == "ok_tuple_index",
         )
+    elif behave in ("warmup", "warmup_drop_row"):
+        write_warmup_outputs(cfg, ini, drop_row=behave == "warmup_drop_row")
     elif behave == "sleep":
         time.sleep(60)
     elif behave == "child_sleep":

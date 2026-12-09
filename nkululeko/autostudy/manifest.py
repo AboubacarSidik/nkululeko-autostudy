@@ -217,6 +217,8 @@ class Attempt:
 
     id: int
     time: str
+    # form_hash covers the whole form and names the INIs (compiler.form_hash);
+    # form_key leaves out study and search, so equal experiments share it.
     form_hash: str
     change: str  # readable, e.g. "balancing: none -> smote"
     rationale: str

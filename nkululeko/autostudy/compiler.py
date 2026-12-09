@@ -22,6 +22,7 @@ from pathlib import Path
 
 import pandas as pd
 
+from nkululeko.autostudy.cache import check_feature_tables
 from nkululeko.autostudy.form import StudyForm
 from nkululeko.autostudy.ini_text import (
     Mode,
@@ -191,17 +192,58 @@ def _train_file(
     return path
 
 
+def _import_tables(
+    form: StudyForm,
+    feature_tables: dict[str, Path],
+    split_paths: dict[str, Path],
+    audio: Path,
+    mode: Mode,
+    seeds: list[int],
+    notes: list[str],
+) -> list[Path]:
+    """Check the warm-up tables (F5w) and return them in the form's type order.
+
+    Raises CompileError if a type has no table, a used file has no row, or
+    (search mode) a table holds a test-set file. Adds a note per table.
+    """
+    used = []
+    for seed in seeds:
+        used.append(split_paths[f"seed{seed}_train"])
+        if mode == "search":
+            used.append(split_paths[f"seed{seed}_dev"])
+        else:
+            used.append(split_paths["test"])
+    problems = check_feature_tables(
+        form.features.feature_types,
+        feature_tables,
+        used,
+        split_paths["test"],
+        audio,
+        search=mode == "search",
+    )
+    if problems:
+        raise CompileError(problems)
+    tables = [Path(feature_tables[t]).resolve() for t in form.features.feature_types]
+    for feature_type, table in zip(form.features.feature_types, tables):
+        notes.append(f"features '{feature_type}' are imported from {table} (F5w)")
+    return tables
+
+
 def compile_study(
     form: StudyForm,
     registry: Registry,
     out_dir: Path,
     mode: Mode,
     seeds: list[int],
+    feature_tables: dict[str, Path] | None = None,
 ) -> CompiledStudy:
     """Compile a form into INI files, split files and divergences.md.
 
     In null mode, ``seeds`` are the permutation seeds: permutation i uses the
     split of seed i and shuffles its training labels with seed i.
+    ``feature_tables`` ({feature type: warm-up table}, F5w) makes the INIs
+    import the features instead of extracting them; the tables' hashes go
+    into ``split_hashes`` as ``features_<type>``.
     Raises CompileError listing every problem if the form can't be compiled.
     """
     out_dir = Path(out_dir).resolve()
@@ -229,6 +271,13 @@ def compile_study(
 
     schema = load_key_schema()
     audio = (info.folder / info.meta.audio_path).resolve()
+    tables = None
+    if feature_tables is not None:
+        tables = _import_tables(
+            fixed, feature_tables, split_paths, audio, mode, seeds, notes
+        )
+        for feature_type, table in zip(fixed.features.feature_types, tables):
+            split_hashes[f"features_{feature_type}"] = sha256_file(table)
     short_hash = form_hash(fixed)[:8]
     (out_dir / "ini").mkdir(exist_ok=True)
     (out_dir / "preds").mkdir(exist_ok=True)
@@ -245,7 +294,9 @@ def compile_study(
             key = f"null{seed}_train"
             split_paths[key], split_hashes[key] = train_csv, sha256_file(train_csv)
         files = {"train": train_csv, "eval": eval_csv}
-        text = "\n".join(ini_lines(fixed, files, audio, mode, seed, name, out_dir))
+        text = "\n".join(
+            ini_lines(fixed, files, audio, mode, seed, name, out_dir, tables)
+        )
         text += "\n"
         check_ini(text, schema)
         if mode == "search":
