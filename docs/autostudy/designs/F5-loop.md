@@ -347,3 +347,22 @@ BACKLOG entry: the MLP best epoch is chosen on the evaluation split
 - **`ATTEMPT_STATUSES`** lists the six statuses in `manifest.py`. The eight new `Attempt` fields are required, like the old ones.
 - **`examples/autostudy/search_space_v1.yaml`** leaves out `wavlm-base-plus`, which `UNIVERSE` allows (Decision 6: only after the pilot).
 - **The neighbour test** also compiles the neighbours of the baseline switched to svm and to knn (24 forms), so every value of v1 is compiled. It checks that the divergences equal the baseline's (Decision 9).
+
+## abou's review of F5a, and go for F5w (9 December 2026)
+
+F5a approved as is. Keep the scalar spelling ("praat", "none"), keep
+default-equal parameters, size fine. Add a comment on `form_hash` vs
+`form_key` (done in F5w). Build F5w as designed, after verifying a clean
+warm-up INI first.
+
+## Changes during build: F5w (9 December 2026)
+
+- **Features are extracted per database, not per split** (`Datasplitter.extract_feats_for_datasets`), with the store file `<database>_<type>_all.<fmt>`. §6 said "per split"; the import still filters each database to its own rows, and `filter_filepath` still aligns each split with its labels. Checked by the slow test.
+- **The verified warm-up INI.** Nkululeko's own `speaker_split` on one database failed on `data/test`: one test sample, so one class. The INI that works has:
+  - two databases: `pool` (every pool file, `split_strategy = train`) and `probe` (its first two files, `split_strategy = test`);
+  - a dummy label `warmup_label` (a/b alternating);
+  - `knn`;
+  - `DATA.no_reuse` and `FEATS.no_reuse`, and `FEATS.store_format = csv`.
+- **`warm_up` takes split CSVs** rather than one `pool_csv`, and builds the pool itself (`pool_table`). It also takes `env` and `command`, passed to `run_ini`.
+- **The compiler checks the tables:** a table for every type, a row for every file used, and (search mode) no test-set file. These are three `CompileError`s, not warnings, because Nkululeko itself would drop a sample with no features with only a warning.
+- **Equivalence result:** identical predictions and metrics, and feature matrices equal in rows, order, columns and float32 values. Imported features are float64 copies of Nkululeko's float32 values.
