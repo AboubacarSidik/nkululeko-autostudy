@@ -326,3 +326,24 @@ network.
    - *Recommendation:* yes, in F5b; this means re-making the F2b recordings.
 9. **A change that triggers a compiler correction** (a new divergence compared with the baseline).
    - *Recommendation:* treat it as `refused`, so the search never wanders into configurations that the rules had to fix. With space v1 this can't happen; the check is a guard.
+
+## abou's review (9 December 2026)
+
+Go for **F5a only**, with all nine recommendations as written. F5w, F5b,
+F5d and F5c come later, one at a time, after review. F5a also adds one
+BACKLOG entry: the MLP best epoch is chosen on the evaluation split
+(`runmanager.py`, `get_best_result`).
+
+## Changes during build: F5a (9 December 2026)
+
+- **Space values are scalars.** The form's `search_space` holds only strings, numbers and booleans, so the space can't write `[praat]` or `null`. `space.field_value` translates two dimensions:
+  - `features.feature_types: "praat"` → `["praat"]`;
+  - `features.scale: "none"` → `null`.
+
+  The alternative, widening the form's type, is an F1 change and is left to you (open question 1 in the explanation).
+- **`Change.value` is never `None`**, because of the translation above.
+- **`UNSET`** marks a model parameter the form doesn't set. It differs from every value, so `xgb.max_depth: 6` is proposed even though 6 is Nkululeko's default (open question 2).
+- **`untried_neighbours`** is shared by both proposers. "Tried" means any attempt with the same `form_key`, whatever its status.
+- **`ATTEMPT_STATUSES`** lists the six statuses in `manifest.py`. The eight new `Attempt` fields are required, like the old ones.
+- **`examples/autostudy/search_space_v1.yaml`** leaves out `wavlm-base-plus`, which `UNIVERSE` allows (Decision 6: only after the pilot).
+- **The neighbour test** also compiles the neighbours of the baseline switched to svm and to knn (24 forms), so every value of v1 is compiled. It checks that the divergences equal the baseline's (Decision 9).

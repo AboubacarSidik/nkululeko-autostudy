@@ -215,3 +215,12 @@ Found 9 December 2026 (F6).
 - **What happens:** even with `FEATS.type = ['import']`, Nkululeko opens every audio file once. Results are unchanged; it only costs time on large datasets, and needs the audio to be present.
 - **autostudy's guard:** none needed. The runner's integration test uses the shipped `data/test/audio` for this reason.
 - **Upstream:** maybe. Skip the duration read when `start`/`end` are given or the features are imported. Only with abou's OK.
+
+## MLP best epoch is chosen on the evaluation split: upstream candidate
+
+Found 9 December 2026 (F5 design).
+
+- **Where:** `runmanager.py`, `get_best_result` → `search_best_result` (lines 292–320). It ranks the epochs of a run by `r.result.test`.
+- **What happens:** MLP best epoch is chosen on the evaluation split (runmanager.py get_best_result), which is the test set in a normal run; overestimation risk.
+- **autostudy's guard:** MLP is not in the search space (`space.NOT_AVAILABLE`, F5a), and the form can't set `EXP.epochs`.
+- **Upstream:** candidate. Pick the epoch on a validation split (e.g. with `traindevtest`), or report the last epoch. Only with abou's OK.
