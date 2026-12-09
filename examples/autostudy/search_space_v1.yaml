@@ -1,0 +1,18 @@
+# The shared search space v1 (design F5 §2), in the shape of the form's
+# search.search_space field: dimension name -> values.
+# - features.feature_types: "praat" means [praat]; "os" is eGeMAPSv02.
+#   wavlm-base-plus is allowed by the code but left out until the pilot
+#   shows that its feature extraction fits (Decision 6).
+# - features.scale: "none" means no scaling (the form's null).
+# - The model parameters apply only while that model is chosen.
+features.feature_types: [praat, os]
+features.scale: [none, standard, robust, speaker]
+balancing: [none, ros, smote]
+model.model_type: [svm, xgb, knn]
+svm.C_val: [0.1, 1, 10]
+svm.kernel: [rbf, linear]
+xgb.n_estimators: [100, 300]
+xgb.max_depth: [3, 6]
+xgb.learning_rate: [0.1, 0.3]
+knn.K_val: [3, 5, 11]
+knn.KNN_weights: [uniform, distance]

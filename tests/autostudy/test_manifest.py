@@ -10,6 +10,7 @@ from nkululeko.autostudy import manifest as manifest_module
 from nkululeko.autostudy.compiler import compile_study
 from nkululeko.autostudy.form import load_form
 from nkululeko.autostudy.manifest import (
+    ATTEMPT_STATUSES,
     ATTEMPTS_FILE,
     LLM_CALL_KEYS,
     Attempt,
@@ -156,6 +157,14 @@ def make_attempt(number: int) -> Attempt:
         ini_paths=["ini/a.ini"],
         log_paths=["ini/a.log"],
         threads={"OMP_NUM_THREADS": "1"},
+        dimension="balancing",
+        value="smote",
+        side_effects=[],
+        seed_metrics=[{"uar": 0.6}, {"uar": 0.62}, {"uar": 0.61}],
+        kept=True,
+        parent_key="aa11",
+        form_key="bb22",
+        error=None,
     )
 
 
@@ -184,3 +193,16 @@ def test_attempt_has_no_field_for_test_scores():
     """The proposer reads attempts; it must never see a test score."""
     names = {f.name for f in fields(Attempt)}
     assert not any("test" in name for name in names)
+    # The F5 fields are there, and covered by the check above.
+    assert {"seed_metrics", "kept", "form_key", "error"} <= names
+
+
+def test_attempt_statuses_are_fixed():
+    assert ATTEMPT_STATUSES == (
+        "ok",
+        "refused",
+        "inconclusive_budget",
+        "crash",
+        "config_error",
+        "duplicate",
+    )

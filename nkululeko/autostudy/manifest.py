@@ -195,6 +195,22 @@ class Manifest:
 # --- Attempt log --------------------------------------------------------------
 
 
+# The values of Attempt.status (F5):
+# - ok: all search seeds ran;
+# - refused: the change could not be applied or compiled (reason in error);
+# - inconclusive_budget: a seed hit the per-run time limit;
+# - crash, config_error: a seed failed (RunResult.status);
+# - duplicate: the change gives a form that was already tried; not run.
+ATTEMPT_STATUSES = (
+    "ok",
+    "refused",
+    "inconclusive_budget",
+    "crash",
+    "config_error",
+    "duplicate",
+)
+
+
 @dataclass
 class Attempt:
     """One search attempt (attempts.jsonl). Validation scores only."""
@@ -202,16 +218,24 @@ class Attempt:
     id: int
     time: str
     form_hash: str
-    change: str
+    change: str  # readable, e.g. "balancing: none -> smote"
     rationale: str
     proposer: str
     seeds: list[int]
-    status: str
+    status: str  # one of ATTEMPT_STATUSES
     metrics: dict  # validation (dev) metrics, mean over the search seeds
     wall_s: float
     ini_paths: list[str]
     log_paths: list[str]
     threads: dict  # the thread variables of its runs (RunResult.threads)
+    dimension: str | None  # the structured change (None for the baseline)
+    value: str | int | float | bool | None
+    side_effects: list[str]  # declared coupled resets (space.apply_change)
+    seed_metrics: list[dict]  # validation metrics per search seed ([] if not run)
+    kept: bool  # whether this change became the current configuration
+    parent_key: str | None  # form_key it started from (None for the baseline)
+    form_key: str | None  # form_key it produced (None if refused before a form)
+    error: str | None  # why it was refused or failed
 
 
 def append_jsonl(path: Path, record) -> None:
